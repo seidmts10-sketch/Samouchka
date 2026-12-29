@@ -1,5 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -7,15 +9,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack
         run: |
-          ls -la
           for f in *.zip; do if [ -f "$f" ]; then unzip -o "$f"; fi; done
-          test -f settings.gradle || { echo "::error::Нет проекта: загрузи project.zip в корень репозитория"; exit 1; }
+          test -f settings.gradle || { echo "::error::Загрузи project.zip в корень репозитория"; exit 1; }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
       - run: gradle assembleDebug --stacktrace
-      - uses: actions/upload-artifact@v4
-        with:
-          name: proverka-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk proverka.apk
+          gh release create "v${{ github.run_number }}-${{ github.run_attempt }}" proverka.apk --title "Проверь себя" --notes "Скачай proverka.apk"
